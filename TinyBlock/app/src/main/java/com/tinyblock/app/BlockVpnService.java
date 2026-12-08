@@ -86,8 +86,18 @@ public class BlockVpnService extends VpnService {
     private volatile Alerts alerts;
     private volatile int serverPort = -1;
 
+    /** 开机自启开关：关闭时不仅开机不拉起，被系统回收后也不再复活（最省电） */
+    private boolean autoStart() {
+        return WebhookPrefs.get(this, WebhookPrefs.KEY_BOOT, false);
+    }
+
     @Override
     public synchronized int onStartCommand(Intent intent, int flags, int startId) {
+        // 系统回收后以 null intent 尝试拉起：自启关闭时直接退出，不重建 VPN / 监听
+        if (intent == null && !autoStart()) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         String action = intent != null && intent.getAction() != null ? intent.getAction() : ACTION_START;
 
         if (ACTION_STOP.equals(action)) {
@@ -109,9 +119,10 @@ public class BlockVpnService extends VpnService {
         }
 
         loadRules();
+        int sticky = autoStart() ? START_STICKY : START_NOT_STICKY;
         if (running) {
             applyToggles();
-            return START_STICKY;
+            return sticky;
         }
 
         startForegroundCompat();
@@ -121,12 +132,12 @@ public class BlockVpnService extends VpnService {
         ScreenKeeper.sync(this);
         dnsEnabled = WebhookPrefs.get(this, WebhookPrefs.KEY_BLOCK, true);
         if (dnsEnabled) ensureTunnel();
-        if (!running) return START_STICKY; // TUN 建立失败，已自行停止
+        if (!running) return sticky; // TUN 建立失败，已自行停止
         if (WebhookPrefs.get(this, WebhookPrefs.KEY_WEBHOOK, true)) startWebhook();
         refreshMissingInBackground();
         updateNotification();
         broadcastStatus();
-        return START_STICKY;
+        return sticky;
     }
 
     // ------------------------------------------------------------------ 生命周期
