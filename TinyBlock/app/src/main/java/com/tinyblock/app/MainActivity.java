@@ -186,6 +186,7 @@ public class MainActivity extends Activity {
         refreshClipSummary();
         refreshPermissions();
         refreshRingValue();
+        refreshLockMode(); // 无障碍授权状态可能在系统里变，回来刷新息屏方式提示
     }
 
     @Override
@@ -707,7 +708,7 @@ public class MainActivity extends Activity {
         g3.addView(switchCell("深色主题", swDark), cellLp());
         c2.addView(g3);
 
-        // 锁屏方式：标准=悬浮小窗仍可见；全覆盖=连其他应用悬浮窗一起压黑
+        // 锁屏方式：标准=黑屏遮罩；息屏=无障碍服务真息屏（盖住一切且显示功耗归零）
         LinearLayout g4 = gridRow();
         TextView modeLabel = new TextView(this);
         modeLabel.setText("锁屏方式");
@@ -716,7 +717,7 @@ public class MainActivity extends Activity {
         g4.addView(modeLabel, new LinearLayout.LayoutParams(0, -2, 1f));
         chipStd = modeChip("标准");
         chipStd.setOnClickListener(v -> setLockMode(0));
-        chipCover = modeChip("全覆盖");
+        chipCover = modeChip("息屏");
         chipCover.setOnClickListener(v -> setLockMode(1));
         LinearLayout.LayoutParams c1lp = new LinearLayout.LayoutParams(-2, -2);
         c1lp.leftMargin = dp(8);
@@ -1261,6 +1262,11 @@ public class MainActivity extends Activity {
     private void setLockMode(int mode) {
         WebhookPrefs.setLockMode(this, mode);
         refreshLockMode();
+        // 选息屏但无障碍还没开：直接带去系统设置，开不了之前锁屏自动回退标准黑屏
+        if (mode == 1 && !LockA11yService.ready()) {
+            toast("息屏锁屏需要在无障碍设置中启用 TinyBlock");
+            openAccessibilitySettings();
+        }
     }
 
     /** 选中蓝底白字，未选灰底；说明文字跟着当前选择走 */
@@ -1274,7 +1280,8 @@ public class MainActivity extends Activity {
         if (lockModeDesc != null) {
             lockModeDesc.setText(std
                     ? "标准：盖住界面与状态栏，其他应用的小窗/悬浮窗仍浮在黑屏上"
-                    : "全覆盖：在黑屏上再压一层全屏黑悬浮窗，小窗/悬浮窗也一起盖黑");
+                    : "息屏：等价按电源键真息屏，悬浮窗随屏幕一起消失，显示功耗归零"
+                            + (LockA11yService.ready() ? "" : "（需无障碍权限，未启用时回退标准）"));
         }
     }
 
@@ -1425,6 +1432,14 @@ public class MainActivity extends Activity {
                     Uri.parse("package:" + getPackageName())));
         } catch (Exception e) {
             toast("无法打开悬浮窗设置");
+        }
+    }
+
+    private void openAccessibilitySettings() {
+        try {
+            startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+        } catch (Exception e) {
+            toast("无法打开无障碍设置");
         }
     }
 

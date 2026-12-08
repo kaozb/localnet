@@ -1,9 +1,6 @@
 package com.tinyblock.app;
 
 import android.app.Activity;
-import android.content.Context;
-import android.graphics.Color;
-import android.graphics.PixelFormat;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
@@ -38,22 +35,14 @@ import android.widget.FrameLayout;
  * 各误触发一次，黑屏刚点开就自己退出（暗一下又亮）。故启动后 800ms 内
  * 解锁信号一律忽略。
  * <p>
- * 两种锁屏方式（EXTRA_MODE，设置页选择）：
- * 标准＝只靠本 Activity，其他应用的悬浮窗（TYPE_APPLICATION_OVERLAY）层级高于
- * Activity，仍浮在黑屏上面；全覆盖＝在黑屏之上再挂一层自家全屏纯黑悬浮窗——
- * 同类型悬浮窗按添加先后排序，后加的压在最上层，把先挂的其他应用悬浮窗一起盖黑。
- * 两种都是纯黑背景 + 最低背光，省电程度一致。
+ * 本黑屏是「标准」锁屏方式：其他应用的悬浮窗层级高于 Activity，仍浮在黑屏上。
+ * 要盖住一切（含悬浮窗）且真正省电，走 {@link LockA11yService} 的息屏方式——
+ * 屏幕物理熄灭，什么都不剩，显示功耗归零。
  */
 public class BlackActivity extends Activity {
 
-    public static final String EXTRA_MODE = "lockMode";
-    /** 全覆盖模式：黑屏 Activity 之上再压一层全屏黑悬浮窗 */
-    private static final int MODE_COVER = 1;
-
     /** 解锁信号的生效时刻（onCreate 起算），之前的信号是启动过渡的抖动 */
     private long armedAt;
-    /** 全覆盖模式的黑悬浮窗，标准模式为 null */
-    private View cover;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -69,47 +58,6 @@ public class BlackActivity extends Activity {
         setContentView(new FrameLayout(this));
         armedAt = SystemClock.elapsedRealtime() + 800;
         listenUnlock();
-        if (getIntent().getIntExtra(EXTRA_MODE, 0) == MODE_COVER) addCover();
-    }
-
-    /**
-     * 全覆盖模式：挂一层全屏纯黑 TYPE_APPLICATION_OVERLAY。
-     * 其他应用的悬浮窗与本窗口同类型，同类型按添加先后排序、后加的在上——
-     * 锁屏时最后挂出，即可压住已在显示的小窗/悬浮窗。
-     * 不抢焦点（NOT_FOCUSABLE），解锁仍走本 Activity 的焦点/系统栏信号。
-     */
-    private void addCover() {
-        WindowManager ow = (WindowManager) getApplicationContext()
-                .getSystemService(Context.WINDOW_SERVICE);
-        if (ow == null) return;
-        View v = new View(this);
-        v.setBackgroundColor(Color.BLACK);
-        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
-                WindowManager.LayoutParams.MATCH_PARENT,
-                WindowManager.LayoutParams.MATCH_PARENT,
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-                PixelFormat.OPAQUE);
-        try {
-            ow.addView(v, lp);
-            cover = v;
-        } catch (Exception ignored) {
-            // 悬浮窗权限被撤等情况：退化为标准模式，不拦锁屏本身
-        }
-    }
-
-    @Override
-    protected void onDestroy() {
-        super.onDestroy();
-        if (cover != null) {
-            WindowManager ow = (WindowManager) getApplicationContext()
-                    .getSystemService(Context.WINDOW_SERVICE);
-            try {
-                if (ow != null) ow.removeView(cover);
-            } catch (Exception ignored) {
-            }
-            cover = null;
-        }
     }
 
     private boolean armed() {

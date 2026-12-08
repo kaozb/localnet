@@ -51,7 +51,7 @@ public final class WebhookPrefs {
         return v < 1 ? 1 : v;
     }
 
-    /** 锁屏方式：0=标准（盖不住其他应用悬浮窗）1=全覆盖（悬浮窗也压黑） */
+    /** 锁屏方式：0=标准黑屏 1=息屏（无障碍服务真息屏，未启用时回退标准） */
     public static int lockMode(Context c) {
         return p(c).getInt("lockMode", 0);
     }
