@@ -93,9 +93,6 @@ public class MainActivity extends Activity {
     /** 启动态绿色闪烁动画，关停时取消 */
     private ValueAnimator fabPulse;
     private TextView dnsState;
-    private TextView chipStd;
-    private TextView chipCover;
-    private TextView lockModeDesc;
     private TextView tabMessages;
     private TextView tabSms;
     private TextView tabBlock;
@@ -186,7 +183,6 @@ public class MainActivity extends Activity {
         refreshClipSummary();
         refreshPermissions();
         refreshRingValue();
-        refreshLockMode(); // 无障碍授权状态可能在系统里变，回来刷新全覆盖提示
     }
 
     @Override
@@ -702,38 +698,8 @@ public class MainActivity extends Activity {
         LinearLayout g2 = gridRow();
         g2.addView(switchCell("屏幕常亮", swKeep), cellLp());
         g2.addView(switchCell("模拟锁屏", swLock), cellLp());
+        g2.addView(switchCell("深色主题", swDark), cellLp());
         c2.addView(g2);
-
-        LinearLayout g3 = gridRow();
-        g3.addView(switchCell("深色主题", swDark), cellLp());
-        c2.addView(g3);
-
-        // 锁屏方式：标准=黑屏遮罩；全覆盖=无障碍层级黑窗压住一切悬浮窗/小窗
-        LinearLayout g4 = gridRow();
-        TextView modeLabel = new TextView(this);
-        modeLabel.setText("锁屏方式");
-        modeLabel.setTextSize(13);
-        modeLabel.setTextColor(TEXT_MAIN);
-        g4.addView(modeLabel, new LinearLayout.LayoutParams(0, -2, 1f));
-        chipStd = modeChip("标准");
-        chipStd.setOnClickListener(v -> setLockMode(0));
-        chipCover = modeChip("全覆盖");
-        chipCover.setOnClickListener(v -> setLockMode(1));
-        LinearLayout.LayoutParams c1lp = new LinearLayout.LayoutParams(-2, -2);
-        c1lp.leftMargin = dp(8);
-        g4.addView(chipStd, c1lp);
-        LinearLayout.LayoutParams c2lp = new LinearLayout.LayoutParams(-2, -2);
-        c2lp.leftMargin = dp(8);
-        g4.addView(chipCover, c2lp);
-        c2.addView(g4);
-
-        TextView modeDesc = new TextView(this);
-        modeDesc.setTextSize(11);
-        modeDesc.setTextColor(TEXT_SUB);
-        modeDesc.setPadding(dp(2), dp(6), 0, 0);
-        c2.addView(modeDesc);
-        lockModeDesc = modeDesc;
-        refreshLockMode();
         content.addView(c2);
 
         // ===== 权限 =====
@@ -1250,41 +1216,6 @@ public class MainActivity extends Activity {
         return cell;
     }
 
-    private TextView modeChip(String text) {
-        TextView tv = new TextView(this);
-        tv.setText(text);
-        tv.setTextSize(12);
-        tv.setPadding(dp(12), dp(6), dp(12), dp(6));
-        tv.setClickable(true);
-        return tv;
-    }
-
-    private void setLockMode(int mode) {
-        WebhookPrefs.setLockMode(this, mode);
-        refreshLockMode();
-        // 选全覆盖但无障碍还没开：直接带去系统设置，开不了之前锁屏自动回退标准黑屏
-        if (mode == 1 && !LockA11yService.ready()) {
-            toast("全覆盖锁屏需要在无障碍设置中启用 TinyBlock");
-            openAccessibilitySettings();
-        }
-    }
-
-    /** 选中蓝底白字，未选灰底；说明文字跟着当前选择走 */
-    private void refreshLockMode() {
-        if (chipStd == null) return;
-        boolean std = WebhookPrefs.lockMode(this) == 0;
-        chipStd.setBackground(roundedBox(std ? BLUE : ITEM_BG, 14));
-        chipStd.setTextColor(std ? Color.WHITE : TEXT_SUB);
-        chipCover.setBackground(roundedBox(std ? ITEM_BG : BLUE, 14));
-        chipCover.setTextColor(std ? TEXT_SUB : Color.WHITE);
-        if (lockModeDesc != null) {
-            lockModeDesc.setText(std
-                    ? "标准：盖住界面与状态栏，其他应用的小窗/悬浮窗仍浮在黑屏上"
-                    : "全覆盖：无障碍层级黑窗压住所有悬浮窗与小窗，屏幕保持点亮、播放不中断"
-                            + (LockA11yService.ready() ? "" : "（需无障碍权限，未启用时回退标准）"));
-        }
-    }
-
     private LinearLayout ringCell() {
         LinearLayout cell = new LinearLayout(this);
         cell.setOrientation(LinearLayout.HORIZONTAL);
@@ -1432,14 +1363,6 @@ public class MainActivity extends Activity {
                     Uri.parse("package:" + getPackageName())));
         } catch (Exception e) {
             toast("无法打开悬浮窗设置");
-        }
-    }
-
-    private void openAccessibilitySettings() {
-        try {
-            startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
-        } catch (Exception e) {
-            toast("无法打开无障碍设置");
         }
     }
 

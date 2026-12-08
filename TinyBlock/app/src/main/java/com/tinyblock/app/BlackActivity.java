@@ -34,18 +34,8 @@ import android.widget.FrameLayout;
  * 窗口焦点在启动转场时也会 true→false 抖动——两路信号在头几百毫秒必然
  * 各误触发一次，黑屏刚点开就自己退出（暗一下又亮）。故启动后 800ms 内
  * 解锁信号一律忽略。
- * <p>
- * 两种锁屏方式（EXTRA_MODE，设置页选择），都是纯黑 + 最低背光、屏幕保持点亮
- * （应用靠 SCREEN_OFF 广播判断锁屏，真息屏会打断播放，所以不能真灭屏）：
- * 标准＝只靠本 Activity，其他应用的悬浮窗层级高于 Activity，仍浮在黑屏上；
- * 全覆盖＝另挂 {@link LockA11yService} 的无障碍层级黑窗，层级系统保证高于
- * 所有应用悬浮窗与画中画小窗，一起盖黑。
  */
 public class BlackActivity extends Activity {
-
-    public static final String EXTRA_MODE = "lockMode";
-    /** 全覆盖模式：黑屏之上再挂无障碍层级黑窗（服务未启用时由 ScreenKeeper 回退标准） */
-    private static final int MODE_COVER = 1;
 
     /** 解锁信号的生效时刻（onCreate 起算），之前的信号是启动过渡的抖动 */
     private long armedAt;
@@ -64,13 +54,6 @@ public class BlackActivity extends Activity {
         setContentView(new FrameLayout(this));
         armedAt = SystemClock.elapsedRealtime() + 800;
         listenUnlock();
-        if (getIntent().getIntExtra(EXTRA_MODE, 0) == MODE_COVER) LockA11yService.showCover();
-    }
-
-    @Override
-    protected void onDestroy() {
-        super.onDestroy();
-        LockA11yService.hideCover();
     }
 
     private boolean armed() {

@@ -157,28 +157,20 @@ public final class ScreenKeeper {
                     return true;
                 }
                 case MotionEvent.ACTION_UP:
-                    if (!dragged[0]) lockNow(c);
+                    if (!dragged[0]) {
+                        // 持有「显示在其他应用上层」权限的应用不受后台启动 Activity 限制，
+                        // 所以在别的应用里点球也能进黑屏
+                        try {
+                            c.startActivity(new Intent(c, BlackActivity.class)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                        } catch (Exception ignored) {
+                        }
+                    }
                     return true;
             }
             return false;
         });
         return btn;
-    }
-
-    /**
-     * 锁屏：按设置的方式进黑屏 Activity；全覆盖方式需无障碍服务在跑，
-     * 未启用时回退标准黑屏。持有「显示在其他应用上层」权限的应用不受
-     * 后台启动 Activity 限制，所以在别的应用里点球也能锁。
-     */
-    private static void lockNow(Context c) {
-        int mode = WebhookPrefs.lockMode(c);
-        if (mode == 1 && !LockA11yService.ready()) mode = 0;
-        try {
-            c.startActivity(new Intent(c, BlackActivity.class)
-                    .putExtra(BlackActivity.EXTRA_MODE, mode)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        } catch (Exception ignored) {
-        }
     }
 
     /** 用左上角定位，初始停在右下角偏上（TOP|START 才能用 lp.x / lp.y 做全屏拖动） */
