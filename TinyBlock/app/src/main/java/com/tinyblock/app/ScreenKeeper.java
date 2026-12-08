@@ -9,6 +9,7 @@ import android.os.PowerManager;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.MotionEvent;
+import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.WindowManager;
 import android.widget.TextView;
@@ -17,7 +18,8 @@ import android.widget.TextView;
  * 屏幕常亮与模拟锁屏是两个独立开关，状态挂在静态字段上，离开本应用、Activity 销毁后依然生效：
  * 常亮用 WakeLock（系统级，无需额外权限）；锁屏球用系统级悬浮窗，
  * 需要「显示在其他应用上层」权限，无权限时不放锁屏球。
- * 黑屏本体是 {@link BlackActivity}——悬浮窗层级低于状态栏，盖不住时钟电量。
+ * 黑屏本体是 {@link BlackActivity}——悬浮窗层级低于状态栏，盖不住时钟电量；
+ * 黑屏之上再叠一层 overlay 黑幕，把层级高过 Activity 的悬浮窗播放器/小窗盖住。
  */
 public final class ScreenKeeper {
 
@@ -29,6 +31,9 @@ public final class ScreenKeeper {
     private static boolean ballAttached;
     /** 黑屏 Activity 是否在显示 */
     private static boolean blackOn;
+    /** 黑屏之上叠加的全屏黑幕 */
+    private static View curtain;
+    private static boolean curtainAttached;
 
     private ScreenKeeper() {
     }
@@ -88,9 +93,49 @@ public final class ScreenKeeper {
      * 黑屏期间把悬浮球从窗口里摘掉：GONE 只是不画，44dp 的悬浮窗仍在最上层，
      * 会吞掉那一片的点击（黑屏解锁靠下拉通知栏/底部上滑手势，不能被球挡住）。
      */
-    static void setBlackVisible(boolean on) {
+    static void setBlackVisible(Context c, boolean on) {
         blackOn = on;
         attachBall(!on);
+        attachCurtain(c, on);
+    }
+
+    /**
+     * 黑屏之上再叠一层全屏黑幕：黑屏本体是 Activity（应用窗口），压不住应用自绘的悬浮窗
+     * 播放器，部分 ROM 的画中画/自由小窗层级也高过它；overlay 窗口在应用窗口之上，能盖住。
+     * 必须 NOT_FOCUSABLE：抢走焦点会让 BlackActivity 立刻判定为已解锁而退出；
+     * 必须 NOT_TOUCHABLE：手势要穿透到下面的黑屏，否则下拉通知栏/上滑解锁失效。
+     */
+    private static void attachCurtain(Context c, boolean attach) {
+        Context app = c.getApplicationContext();
+        if (wm == null) wm = (WindowManager) app.getSystemService(Context.WINDOW_SERVICE);
+        if (wm == null) return;
+        if (curtain == null) {
+            if (!attach) return;
+            curtain = new View(app);
+            curtain.setBackgroundColor(Color.BLACK);
+        }
+        if (curtainAttached == attach) return;
+        try {
+            if (attach) wm.addView(curtain, curtainParams());
+            else wm.removeView(curtain);
+            curtainAttached = attach;
+        } catch (Exception ignored) {
+            // 挂载失败（权限被撤）不记状态，下次进入黑屏重试
+        }
+    }
+
+    private static WindowManager.LayoutParams curtainParams() {
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.OPAQUE);
+        // 背光与黑屏 Activity 一致压到最低：亮度按最上层窗口取，overlay 恰好在最上
+        lp.screenBrightness = 0.01f;
+        return lp;
     }
 
     private static void attachBall(boolean attach) {

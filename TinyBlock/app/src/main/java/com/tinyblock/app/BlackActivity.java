@@ -23,6 +23,8 @@ import android.widget.FrameLayout;
  * 锁屏期间窗口挂 FLAG_FULLSCREEN（锁死全屏、无视子窗口占用的 inset），cutout 用
  * shortEdges 让窗口铺满整屏（含刘海），画中画小窗就盖不到遮罩之上——两个 flag 都
  * 只能窗口创建前设置，在主题里配置（windowFullscreen + values-v28 的 shortEdges）。
+ * 这两个 flag 压不住的（应用自绘的悬浮窗播放器、部分 ROM 的自由小窗）由 ScreenKeeper
+ * 在本窗口之上叠加的全屏 overlay 黑幕兜底。
  * <p>
  * 解锁无屏幕内按钮，两种手势等价：
  * 下拉通知栏——沉浸模式下滑入的是透明瞬时栏，拉到顶会盖住本窗口并夺走窗口焦点；
@@ -76,7 +78,7 @@ public class BlackActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        ScreenKeeper.setBlackVisible(true);
+        ScreenKeeper.setBlackVisible(this, true);
         hideBars();
     }
 
@@ -84,7 +86,7 @@ public class BlackActivity extends Activity {
     @Override
     protected void onStop() {
         super.onStop();
-        ScreenKeeper.setBlackVisible(false);
+        ScreenKeeper.setBlackVisible(this, false);
     }
 
     /**
