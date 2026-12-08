@@ -14,9 +14,9 @@ import android.view.WindowManager;
 import android.widget.TextView;
 
 /**
- * 屏幕常亮与模拟锁屏，状态挂在静态字段上，离开本应用、Activity 销毁后依然生效：
+ * 屏幕常亮与模拟锁屏是两个独立开关，状态挂在静态字段上，离开本应用、Activity 销毁后依然生效：
  * 常亮用 WakeLock（系统级，无需额外权限）；锁屏球用系统级悬浮窗，
- * 需要「显示在其他应用上层」权限，无权限时只保常亮、不放锁屏球。
+ * 需要「显示在其他应用上层」权限，无权限时不放锁屏球。
  * 黑屏本体是 {@link BlackActivity}——悬浮窗层级低于状态栏，盖不住时钟电量。
  */
 public final class ScreenKeeper {
@@ -33,48 +33,53 @@ public final class ScreenKeeper {
     private ScreenKeeper() {
     }
 
-    /** 按设置开启 / 关闭，可重复调用 */
+    /** 按设置开启 / 关闭，可重复调用；常亮与锁屏球各跟各的开关 */
     public static void sync(Context c) {
-        if (WebhookPrefs.get(c, WebhookPrefs.KEY_KEEP_ON, false)) start(c);
-        else stop();
+        Context app = c.getApplicationContext();
+        if (WebhookPrefs.get(app, WebhookPrefs.KEY_KEEP_ON, false)) startKeep(app);
+        else stopKeep();
+        if (WebhookPrefs.get(app, WebhookPrefs.KEY_LOCK, false) && Settings.canDrawOverlays(app))
+            startBall(app);
+        else stopBall();
     }
 
-    private static void start(Context c) {
-        if (wake == null) {
-            PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
-            if (pm != null) {
-                // SCREEN_BRIGHT_WAKE_LOCK 已废弃，但仍是唯一不依赖前台窗口的公开 API：
-                // Activity 的 FLAG_KEEP_SCREEN_ON 只在自家窗口在前台时有效，切到别的
-                // 应用就失效，做不到「所有地方都生效」
-                wake = pm.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK, "TinyBlock:keepOn");
-                wake.setReferenceCounted(false);
-                try {
-                    wake.acquire();
-                } catch (Exception ignored) {
-                    wake = null;
-                }
-            }
+    private static void startKeep(Context c) {
+        if (wake != null) return;
+        PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
+        if (pm == null) return;
+        // SCREEN_BRIGHT_WAKE_LOCK 已废弃，但仍是唯一不依赖前台窗口的公开 API：
+        // Activity 的 FLAG_KEEP_SCREEN_ON 只在自家窗口在前台时有效，切到别的
+        // 应用就失效，做不到「所有地方都生效」
+        wake = pm.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK, "TinyBlock:keepOn");
+        wake.setReferenceCounted(false);
+        try {
+            wake.acquire();
+        } catch (Exception ignored) {
+            wake = null;
         }
-        Context app = c.getApplicationContext();
-        if (!Settings.canDrawOverlays(app)) return;
-        if (wm == null) wm = (WindowManager) app.getSystemService(Context.WINDOW_SERVICE);
+    }
+
+    private static void stopKeep() {
+        if (wake == null) return;
+        try {
+            wake.release();
+        } catch (Exception ignored) {
+        }
+        wake = null;
+    }
+
+    private static void startBall(Context c) {
+        if (wm == null) wm = (WindowManager) c.getSystemService(Context.WINDOW_SERVICE);
         if (wm == null) return;
         if (ball == null) {
-            ballLp = ballParams(app);
-            ball = buildBall(app);
+            ballLp = ballParams(c);
+            ball = buildBall(c);
         }
         // 球可能因黑屏被摘掉过，这里无条件调一次让 attachBall 按当前状态挂回去
         attachBall(true);
     }
 
-    private static void stop() {
-        if (wake != null) {
-            try {
-                wake.release();
-            } catch (Exception ignored) {
-            }
-            wake = null;
-        }
+    private static void stopBall() {
         attachBall(false);
         ball = null;
     }
@@ -157,6 +162,7 @@ public final class ScreenKeeper {
                         // 所以在别的应用里点球也能进黑屏
                         try {
                             c.startActivity(new Intent(c, BlackActivity.class)
+                                    .putExtra(BlackActivity.EXTRA_MODE, WebhookPrefs.lockMode(c))
                                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                         } catch (Exception ignored) {
                         }

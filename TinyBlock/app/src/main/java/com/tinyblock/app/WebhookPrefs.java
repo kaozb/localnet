@@ -17,6 +17,7 @@ public final class WebhookPrefs {
     public static final String KEY_WEBHOOK = "webhook";   // 消息接收总开关
     public static final String KEY_SMS = "smsForward";    // 短信转发总开关
     public static final String KEY_KEEP_ON = "keepOn";    // 屏幕常亮
+    public static final String KEY_LOCK = "lockBall";     // 模拟锁屏悬浮球
     public static final String KEY_DARK = "darkTheme";    // 深色主题
     public static final String KEY_BOOT = "bootStart";    // 开机自启
     public static final String KEY_ASKED_SMS = "askedSms";   // 是否已申请过短信权限
@@ -48,6 +49,15 @@ public final class WebhookPrefs {
     public static int keep(Context c) {
         int v = p(c).getInt("keep", 50);
         return v < 1 ? 1 : v;
+    }
+
+    /** 锁屏方式：0=标准（盖不住其他应用悬浮窗）1=全覆盖（悬浮窗也压黑） */
+    public static int lockMode(Context c) {
+        return p(c).getInt("lockMode", 0);
+    }
+
+    public static void setLockMode(Context c, int v) {
+        p(c).edit().putInt("lockMode", v).apply();
     }
 
     public static void setKeep(Context c, int v) {

@@ -1,10 +1,81 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 熊猫抱竹啃咬：白脸黑耳黑眼圈，竹竿斜伸到嘴边，咬痕用头部同色的楔形缺口表示 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- 耳朵 -->
     <path
-        android:pathData="M54,22 L61.18,44.11 L84.43,44.11 L65.62,57.78 L72.81,79.89 L54,66.22 L35.19,79.89 L42.38,57.78 L23.57,44.11 L46.82,44.11 Z"
-        android:fillColor="#FFD700" />
+        android:fillColor="#212121"
+        android:pathData="M27.5,33 a9.5,9.5 0 1,0 19,0 a9.5,9.5 0 1,0 -19,0" />
+    <path
+        android:fillColor="#212121"
+        android:pathData="M61.5,33 a9.5,9.5 0 1,0 19,0 a9.5,9.5 0 1,0 -19,0" />
+    <!-- 头 -->
+    <path
+        android:fillColor="#FAFAFA"
+        android:pathData="M29,52 a25,25 0 1,0 50,0 a25,25 0 1,0 -50,0" />
+    <!-- 黑眼圈（左右各倾斜一点） -->
+    <group
+        android:pivotX="45"
+        android:pivotY="47"
+        android:rotation="18">
+        <path
+            android:fillColor="#212121"
+            android:pathData="M38.5,47 a6.5,9 0 1,0 13,0 a6.5,9 0 1,0 -13,0" />
+    </group>
+    <group
+        android:pivotX="63"
+        android:pivotY="47"
+        android:rotation="-18">
+        <path
+            android:fillColor="#212121"
+            android:pathData="M56.5,47 a6.5,9 0 1,0 13,0 a6.5,9 0 1,0 -13,0" />
+    </group>
+    <!-- 眼睛 -->
+    <path
+        android:fillColor="#FAFAFA"
+        android:pathData="M43.1,46 a2.4,2.4 0 1,0 4.8,0 a2.4,2.4 0 1,0 -4.8,0" />
+    <path
+        android:fillColor="#FAFAFA"
+        android:pathData="M60.1,46 a2.4,2.4 0 1,0 4.8,0 a2.4,2.4 0 1,0 -4.8,0" />
+    <!-- 鼻子 -->
+    <path
+        android:fillColor="#212121"
+        android:pathData="M50,58.5 a4,2.8 0 1,0 8,0 a4,2.8 0 1,0 -8,0" />
+    <!-- 竹竿：竖直绘制后整体绕嘴边旋转，斜伸向右下方 -->
+    <group
+        android:pivotX="54"
+        android:pivotY="58"
+        android:rotation="-25">
+        <path
+            android:fillColor="#7CB342"
+            android:pathData="M50.5,60 Q50.5,58 52.5,58 L55.5,58 Q57.5,58 57.5,60 L57.5,99 L50.5,99 Z" />
+        <!-- 竹节 -->
+        <path
+            android:fillColor="#558B2F"
+            android:pathData="M50.5,71 L57.5,71 L57.5,73.5 L50.5,73.5 Z" />
+        <path
+            android:fillColor="#558B2F"
+            android:pathData="M50.5,85 L57.5,85 L57.5,87.5 L50.5,87.5 Z" />
+        <!-- 竹叶 -->
+        <path
+            android:fillColor="#8BC34A"
+            android:pathData="M57.5,92 C63,86 71,86 74,89 C69,93 61,94 57.5,92 Z" />
+        <path
+            android:fillColor="#8BC34A"
+            android:pathData="M50.5,96 C45,90 37,90 34,93 C39,97 47,98 50.5,96 Z" />
+        <!-- 咬痕：与头部同色的楔形缺口 -->
+        <path
+            android:fillColor="#FAFAFA"
+            android:pathData="M50.5,58 L57.5,58 L54,64 Z" />
+    </group>
+    <!-- 前爪抱住竹竿 -->
+    <path
+        android:fillColor="#212121"
+        android:pathData="M53,69 a5.5,5.5 0 1,0 11,0 a5.5,5.5 0 1,0 -11,0" />
+    <path
+        android:fillColor="#212121"
+        android:pathData="M56.5,75 a5.5,5.5 0 1,0 11,0 a5.5,5.5 0 1,0 -11,0" />
 </vector>
