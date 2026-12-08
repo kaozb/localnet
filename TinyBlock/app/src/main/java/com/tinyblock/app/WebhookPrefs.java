@@ -51,7 +51,7 @@ public final class WebhookPrefs {
         return v < 1 ? 1 : v;
     }
 
-    /** 锁屏方式：0=标准黑屏 1=息屏（无障碍服务真息屏，未启用时回退标准） */
+    /** 锁屏方式：0=标准黑屏 1=全覆盖（无障碍层级黑窗，需无障碍服务，未启用回退标准） */
     public static int lockMode(Context c) {
         return p(c).getInt("lockMode", 0);
     }

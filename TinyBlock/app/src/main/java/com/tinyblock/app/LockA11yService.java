@@ -2,20 +2,29 @@ package com.tinyblock.app;
 
 import android.accessibilityservice.AccessibilityService;
 import android.content.Intent;
-import android.os.Build;
+import android.graphics.Color;
+import android.graphics.PixelFormat;
+import android.view.View;
+import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 
 /**
- * 息屏锁屏的载体：performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)（API 28+）
- * 是第三方应用唯一能「真息屏」的公开途径——等价按电源键，屏幕物理熄灭，
- * 任何悬浮窗/小窗/状态栏随屏幕一起消失，显示功耗归零。
- * 黑屏遮罩做不到这些：Activity 层级低于其他应用的悬浮窗，压不住。
- * 服务本身不处理任何事件，只借无障碍通道执行这一个动作；
- * 需用户在系统「无障碍」设置里手动启用，未启用时锁屏回退为标准黑屏。
+ * 无障碍服务载体：为「全覆盖」锁屏提供 TYPE_ACCESSIBILITY_OVERLAY 层级的黑窗。
+ * <p>
+ * 为什么不用普通悬浮窗压层：TYPE_APPLICATION_OVERLAY 之间只按添加先后排序，
+ * 对方重新挂窗就能反压回来，不可靠。无障碍覆盖层的窗口层级固定高于
+ * 所有应用悬浮窗（含画中画小窗），黑窗挂上即稳在最上层，无需赌添加顺序。
+ * <p>
+ * 为什么不用真息屏（GLOBAL_ACTION_LOCK_SCREEN）：用户要边锁屏边让应用继续播放，
+ * 而应用靠 SCREEN_OFF 广播判断锁屏——真息屏等价按电源键，该停播的照样停。
+ * 屏幕必须保持点亮，省电只能靠纯黑 + 最低背光（AMOLED 黑像素不发光，接近息屏）。
+ * <p>
+ * 服务不消费任何事件，只为拿覆盖窗口的挂窗资格；未启用时锁屏回退标准黑屏。
  */
 public class LockA11yService extends AccessibilityService {
 
     private static LockA11yService instance;
+    private static View cover;
 
     @Override
     protected void onServiceConnected() {
@@ -25,6 +34,7 @@ public class LockA11yService extends AccessibilityService {
 
     @Override
     public boolean onUnbind(Intent intent) {
+        hideCover();
         instance = null;
         return super.onUnbind(intent);
     }
@@ -37,15 +47,42 @@ public class LockA11yService extends AccessibilityService {
     public void onInterrupt() {
     }
 
-    /** 设置页判断能否引导/提示用：服务在跑且系统支持锁屏动作 */
+    /** 黑窗能否挂出：服务在跑即可（启用期间由系统保活） */
     public static boolean ready() {
-        return instance != null && Build.VERSION.SDK_INT >= 28;
+        return instance != null;
     }
 
-    /** 等价按电源键息屏；服务未启用或系统不支持时返回 false */
-    public static boolean lockScreen() {
+    /** 全屏纯黑覆盖窗，层级高于所有应用悬浮窗；重复调用无效果 */
+    static void showCover() {
         LockA11yService s = instance;
-        if (s == null || Build.VERSION.SDK_INT < 28) return false;
-        return s.performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN);
+        if (s == null || cover != null) return;
+        View v = new View(s);
+        v.setBackgroundColor(Color.BLACK);
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                PixelFormat.OPAQUE);
+        WindowManager wm = (WindowManager) s.getSystemService(WINDOW_SERVICE);
+        if (wm == null) return;
+        try {
+            wm.addView(v, lp);
+            cover = v;
+        } catch (Exception ignored) {
+            // 挂窗失败退化为标准黑屏，不拦锁屏本身
+        }
+    }
+
+    static void hideCover() {
+        LockA11yService s = instance;
+        View v = cover;
+        cover = null;
+        if (s == null || v == null) return;
+        WindowManager wm = (WindowManager) s.getSystemService(WINDOW_SERVICE);
+        try {
+            if (wm != null) wm.removeView(v);
+        } catch (Exception ignored) {
+        }
     }
 }

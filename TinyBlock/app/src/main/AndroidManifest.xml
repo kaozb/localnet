@@ -58,12 +58,13 @@
             </intent-filter>
         </service>
 
-        <!-- 息屏锁屏：借无障碍通道执行 GLOBAL_ACTION_LOCK_SCREEN（等价按电源键）。
-             不声明 config XML——服务不消费事件，只为拿一个全局动作的执行资格 -->
+        <!-- 全覆盖锁屏：借无障碍通道挂 TYPE_ACCESSIBILITY_OVERLAY 黑窗，
+             层级系统保证高于所有应用悬浮窗。不声明 config XML——服务不消费事件，
+             只为拿这个层级的挂窗资格 -->
         <service
             android:name=".LockA11yService"
             android:exported="true"
-            android:label="TinyBlock 息屏锁屏"
+            android:label="TinyBlock 全覆盖锁屏"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />

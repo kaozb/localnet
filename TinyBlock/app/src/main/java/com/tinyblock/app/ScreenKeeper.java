@@ -166,15 +166,16 @@ public final class ScreenKeeper {
     }
 
     /**
-     * 锁屏：息屏方式走无障碍服务真息屏（服务未启用/系统不支持时回退黑屏）；
-     * 标准方式进黑屏 Activity。
-     * 持有「显示在其他应用上层」权限的应用不受后台启动 Activity 限制，
-     * 所以在别的应用里点球也能锁。
+     * 锁屏：按设置的方式进黑屏 Activity；全覆盖方式需无障碍服务在跑，
+     * 未启用时回退标准黑屏。持有「显示在其他应用上层」权限的应用不受
+     * 后台启动 Activity 限制，所以在别的应用里点球也能锁。
      */
     private static void lockNow(Context c) {
-        if (WebhookPrefs.lockMode(c) == 1 && LockA11yService.lockScreen()) return;
+        int mode = WebhookPrefs.lockMode(c);
+        if (mode == 1 && !LockA11yService.ready()) mode = 0;
         try {
             c.startActivity(new Intent(c, BlackActivity.class)
+                    .putExtra(BlackActivity.EXTRA_MODE, mode)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         } catch (Exception ignored) {
         }
